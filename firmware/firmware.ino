@@ -9,6 +9,7 @@
 #include "src/core/net.h"
 #include "src/core/Audio.h"
 #include "src/core/Watchdog.h"
+#include <WiFi.h>
 #include <Preferences.h>
 #ifndef BOARD_TOUCH349
 #error "Phosphor only supports the Waveshare ESP32-S3-Touch-LCD-3.49: build with -DBOARD_TOUCH349 (see build.sh)"
@@ -22,6 +23,7 @@ Board &board()
 }
 
 #define SENSOR_INTERVAL_MS 5000
+#define BATTERY_SENSOR_INTERVAL_MS 15000
 #define LONG_PRESS_MS 5000
 #define VOLUME_HOLD_MS 1000
 #define DOUBLE_TAP_MS 400
@@ -34,6 +36,9 @@ DeviceState state;
 static int last_second = -1;
 static uint32_t last_sensor_ms = 0;
 static uint32_t last_frame_ms = 0;
+static bool battery_saver_state = false;
+static bool battery_saver_initialized = false;
+static bool wifi_sleep_applied = false;
 
 static const int VOLUME_STEPS[] = { 25, 45, 65, 85, 100 };
 
@@ -89,6 +94,23 @@ static void readSensors()
   state.batt_v = s.battery_v;
   state.batt_pct = s.battery_pct;
   state.charging = s.charging;
+}
+
+static void applyBatterySaver()
+{
+  bool battery = state.batt_pct >= 0 && state.batt_v > 0 && !state.charging;
+  if (!battery_saver_initialized || battery != battery_saver_state) {
+    battery_saver_state = battery;
+    battery_saver_initialized = true;
+    wifi_sleep_applied = false;
+    Serial.printf("power: %s\n", battery ? "battery saver" : "wall power");
+  }
+  if (WiFi.status() == WL_CONNECTED && !wifi_sleep_applied) {
+    WiFi.setSleep(battery);
+    wifi_sleep_applied = true;
+  } else if (WiFi.status() != WL_CONNECTED) {
+    wifi_sleep_applied = false;
+  }
 }
 
 static void onShortPress()
@@ -201,6 +223,7 @@ void setup()
   prefs.end();
   syncClockFromBuild();
   readSensors();
+  applyBatterySaver();
 
   board().showNotice("Phosphor", "Connecting to Wi-Fi...");
   Net_Begin(false);
@@ -222,9 +245,10 @@ void loop()
     state.dirty = true;
   }
 
-  if (millis() - last_sensor_ms > SENSOR_INTERVAL_MS) {
+  if (millis() - last_sensor_ms > (battery_saver_state ? BATTERY_SENSOR_INTERVAL_MS : SENSOR_INTERVAL_MS)) {
     readSensors();
     last_sensor_ms = millis();
+    applyBatterySaver();
   }
 
   DateTime now = board().now();
@@ -238,5 +262,5 @@ void loop()
     state.dirty = false;
     board().render(now);
   }
-  delay(5);
+  delay(battery_saver_state ? 10 : 5);
 }

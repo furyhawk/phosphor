@@ -1161,20 +1161,21 @@ uint32_t Gadget_FrameMs(Mode m)
 static uint32_t frameMsBase(Mode m)
 {
   if (volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS + 100) return 100;
+  bool battery = state.batt_pct >= 0 && state.batt_v > 0 && !state.charging;
   switch (m) {
-    case Mode::Clock: return theme::current() == theme::C64 ? 50 : ringing ? 150 : 500;
+    case Mode::Clock: return ringing ? 150 : battery ? 1000 : (theme::current() == theme::C64 ? 50 : 500);
     case Mode::Radio: return 50;
-    case Mode::Weather: return 60;
-    case Mode::Aquarium: return 50;
+    case Mode::Weather: return battery ? 250 : 60;
+    case Mode::Aquarium: return battery ? 150 : 50;
     case Mode::Snow:
     case Mode::Fire:
     case Mode::Sea:
     case Mode::Study:
     case Mode::Wave:
     case Mode::Lava:
-    case Mode::Hourglass: return 50;
-    case Mode::Timer: return phase == Phase::Running || phase == Phase::Done ? 60 : 400;
-    case Mode::Settings: return SettingsUi_Busy() ? 150 : 1000;
+    case Mode::Hourglass: return battery ? 150 : 50;
+    case Mode::Timer: return phase == Phase::Running || phase == Phase::Done ? (battery ? 200 : 60) : (battery ? 1000 : 400);
+    case Mode::Settings: return SettingsUi_Busy() ? (battery ? 300 : 150) : (battery ? 2000 : 1000);
     case Mode::App: return Apps_FrameMs();
     default: return 0;
   }

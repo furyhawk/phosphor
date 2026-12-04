@@ -149,6 +149,9 @@ own buttons. Hold on the clock to switch the alarm on or off, hold on a timer to
 board lists every gesture. Back buttons: PWR turns the screen off and on (hold 3 s on battery to power off), BOOT
 changes brightness (hold 5 s to forget Wi-Fi and open the setup again), RESET restarts.
 
+On battery, the board automatically enables Wi-Fi modem sleep, samples sensors less often and reduces animation and
+screen redraw rates; wall/charging power restores the normal rates automatically.
+
 <img src="docs/img/buttons.jpg" width="600" alt="The back edge of the board: the BOOT, PWR and RESET buttons on the left, the speaker in the middle">
 
 ## Troubleshooting
