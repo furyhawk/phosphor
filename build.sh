@@ -34,12 +34,30 @@ VERSION="${PHOSPHOR_VERSION:-$(git describe --tags --always 2>/dev/null || echo 
 
 command -v arduino-cli >/dev/null || { echo "arduino-cli not found: https://arduino.github.io/arduino-cli/"; exit 1; }
 
-arduino-cli lib install "U8g2@${U8G2_VERSION}" "WiFiManager@${WIFIMANAGER_VERSION}" "SensorLib@${SENSORLIB_VERSION}"
+# Install libraries; skip if already present
+install_lib() {
+  local lib_spec="$1"
+  local lib_name="${lib_spec%%@*}"
+  if ! arduino-cli lib list 2>/dev/null | grep -q "^$lib_name"; then
+    echo "Installing $lib_spec..."
+    arduino-cli lib install "$lib_spec" || echo "Warning: could not install $lib_spec (may already exist or network unavailable)"
+  else
+    echo "Library $lib_name already installed"
+  fi
+}
+
+install_lib "U8g2@${U8G2_VERSION}"
+install_lib "WiFiManager@${WIFIMANAGER_VERSION}"
+install_lib "SensorLib@${SENSORLIB_VERSION}"
+
+# Don't pre-compile - let arduino-cli handle it via proper library discovery
+# We just ensure the includes are found
 
 arduino-cli compile --fqbn "$FQBN" \
   --libraries libraries \
-  --build-property "compiler.c.extra_flags=${DEFINES}" \
-  --build-property "compiler.cpp.extra_flags=${DEFINES} -DFW_VERSION=\"${VERSION}\"" \
+  --libraries "${HOME}/Library/Arduino15/libraries" \
+  --build-property "compiler.c.extra_flags=${DEFINES} -Ilibraries/U8g2/src -Ilibraries/WiFiManager/src -Ilibraries/SensorLib/src" \
+  --build-property "compiler.cpp.extra_flags=${DEFINES} -DFW_VERSION=\"${VERSION}\" -Ilibraries/U8g2/src -Ilibraries/WiFiManager/src -Ilibraries/SensorLib/src" \
   --build-property "upload.maximum_size=${APP_MAX}" \
   --build-path "$BUILD" "$SKETCH"
 

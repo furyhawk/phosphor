@@ -2,3 +2,6 @@ build/
 firmware/secrets.h
 .DS_Store
 *.bin
+libraries/U8g2/
+libraries/WiFiManager/
+libraries/SensorLib/
